@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neura Agent - Execute. Verify. Deliver.</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1E90FF',
+                        accent: '#00FFAA',
+                        dark: '#050505',
+                        card: 'rgba(255, 255, 255, 0.02)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #050505;
+            color: #ffffff;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(30, 144, 255, 0.2);
+            border-radius: 12px;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(30, 144, 255, 0.2);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card:hover {
+            border-color: rgba(0, 255, 170, 0.5);
+            box-shadow: 0 8px 32px rgba(30, 144, 255, 0.15);
+            transform: translateY(-5px);
+        }
+        
+        /* Spotlight Effect */
+        .glass-card::before {
+            content: "";
+            position: absolute;
+            top: var(--y, 50%);
+            left: var(--x, 50%);
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(30, 144, 255, 0.1) 0%, transparent 80%);
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .glass-card:hover::before {
+            opacity: 1;
+        }
+        .glass-card > * {
+            position: relative;
+            z-index: 1;
+        }
+
+        .text-gradient {
+            background: linear-gradient(to right, #1E90FF, #00FFAA);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .text-gradient-red {
+            background: linear-gradient(to right, #EF4444, #F97316);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Custom Cursor */
+        @media (min-width: 768px) {
+            body { cursor: none; }
+            .cursor-dot {
+                position: fixed;
+                width: 8px;
+                height: 8px;
+                background-color: #1E90FF;
+                border-radius: 50%;
+                pointer-events: none;
+                z-index: 9999;
+                transform: translate(-50%, -50%);
+                mix-blend-mode: difference;
+                transition: background-color 0.2s, transform 0.1s;
+            }
+            .cursor-ring {
+                position: fixed;
+                width: 32px;
+                height: 32px;
+                border: 2px solid #1E90FF;
+                border-radius: 50%;
+                pointer-events: none;
+                z-index: 9998;
+                transform: translate(-50%, -50%);
+                transition: transform 0.2s, width 0.2s, height 0.2s, background-color 0.2s, border-color 0.2s;
+                mix-blend-mode: difference;
+            }
+        }
+
+        /* Animations */
+        .fade-in-up {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+        }
+        .fade-in-up.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Terminal styling */
+        .terminal-header {
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .terminal-dots { width: 12px; height: 12px; border-radius: 50%; }
+        .dot-red { background: #FF5F56; }
+        .dot-yellow { background: #FFBD2E; }
+        .dot-green { background: #27C93F; }
+
+        .btn-primary {
+            background: linear-gradient(to right, #1E90FF, #00FFAA);
+            color: #050505;
+            font-weight: 600;
+            padding: 12px 24px;
+            border-radius: 8px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(0, 255, 170, 0.4);
+        }
+        .btn-outline {
+            border: 1px solid #1E90FF;
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .btn-outline:hover {
+            background: rgba(30, 144, 255, 0.1);
+            transform: scale(1.05);
+        }
+        
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Custom Cursor -->
+    <div class="cursor-dot hidden md:block"></div>
+    <div class="cursor-ring hidden md:block"></div>
+
+    <!-- Neural Background -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Header -->
+    <header class="fixed top-0 w-full z-50 glass border-b-0 rounded-none bg-[#050505]/80">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="text-2xl font-bold text-gradient flex items-center gap-2">
+                <i data-lucide="brain"></i> Neura Agent
+            </div>
+            <nav class="hidden md:flex gap-8 items-center">
+                <a href="#features" class="hover:text-primary transition-colors">Features</a>
+                <a href="#docs" class="hover:text-primary transition-colors">Documentation</a>
+                <a href="#demo" class="hover:text-primary transition-colors">Demo</a>
+                <a href="#team" class="hover:text-primary transition-colors">Team</a>
+                <a href="#contact" class="btn-primary py-2 px-4 shadow-lg shadow-primary/20">Contact Us</a>
+            </nav>
+            <button class="md:hidden text-white"><i data-lucide="menu"></i></button>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="min-h-screen flex items-center justify-center pt-20 px-6 relative overflow-hidden">
+        <div class="absolute w-[800px] h-[800px] bg-primary/20 rounded-full blur-[120px] top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 pointer-events-none"></div>
+        <div class="text-center max-w-4xl mx-auto z-10 fade-in-up">
+            <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-primary/30 bg-primary/10 text-primary mb-8 animate-pulse">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span class="text-sm font-medium">Autonomous AI Agent</span>
+            </div>
+            <h1 class="text-6xl md:text-8xl font-black mb-6 tracking-tight">
+                Neura Agent<br/>
+                <span class="text-gradient">Execute. Verify. Deliver.</span>
+            </h1>
+            <p class="text-xl md:text-2xl text-gray-400 mb-10 max-w-2xl mx-auto font-light">
+                Autonomous AI that performs real-world actions with verifiable proof. First autonomous AI agent with cryptographic proof of task completion.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <a href="#demo" class="btn-primary">View Demo <i data-lucide="arrow-right" class="w-5 h-5"></i></a>
+                <a href="https://onedrive.live.com/:p:/g/personal/fb45db52d97aee13/IQAiyHmwTn7WSa6QmE_9UjUtAaNvYi6avVcj6ACLmDBACnQ?rtime=8LqLUqqM3kg&redeem=aHR0cHM6Ly8xZHJ2Lm1zL3AvYy9mYjQ1ZGI1MmQ5N2FlZTEzL0lRQWl5SG13VG43V1NhNlFtRV85VWpVdEFhTnZZaTZhdlZjajZBQ0xtREJBQ25RP2U9RzNyV1pi" target="_blank" class="btn-outline border-[#00FFAA] text-[#00FFAA] bg-accent/5 hover:bg-accent/10 flex items-center justify-center gap-2"><i data-lucide="presentation" class="w-5 h-5"></i> View Deck</a>
+                <a href="#contact" class="btn-outline">Contact Us</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- The Problem Section -->
+    <section id="problem" class="py-24 px-6 bg-dark">
+        <div class="max-w-7xl mx-auto">
+            <div class="text-center mb-16 fade-in-up">
+                <h2 class="text-4xl md:text-5xl font-bold mb-4">The <span class="text-gradient-red">Problem</span></h2>
+                <p class="text-gray-400 text-lg">Current AI limitations are holding back true autonomy.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 fade-in-up">
+                <div class="glass-card p-6">
+                    <div class="w-12 h-12 bg-red-500/20 text-red-500 rounded-lg flex items-center justify-center mb-4">
+                        <i data-lucide="alert-circle"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">Execution Gap</h3>
+                    <p class="text-gray-400">Current AI can think and respond, but cannot execute real-world tasks autonomously.</p>
+                </div>
+                <div class="glass-card p-6">
+                    <div class="w-12 h-12 bg-red-500/20 text-red-500 rounded-lg flex items-center justify-center mb-4">
+                        <i data-lucide="shield-alert"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">No Proof</h3>
+                    <p class="text-gray-400">No verifiable evidence that actions were actually completed successfully.</p>
+                </div>
+                <div class="glass-card p-6">
+                    <div class="w-12 h-12 bg-red-500/20 text-red-500 rounded-lg flex items-center justify-center mb-4">
+                        <i data-lucide="split"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">Fragmented Apps</h3>
+                    <p class="text-gray-400">Users juggle multiple apps and tools to complete simple workflows.</p>
+                </div>
+                <div class="glass-card p-6">
+                    <div class="w-12 h-12 bg-red-500/20 text-red-500 rounded-lg flex items-center justify-center mb-4">
+                        <i data-lucide="brain"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">Context Loss</h3>
+                    <p class="text-gray-400">Current assistants forget previous conversations and cannot maintain context over time.</p>
+                </div>
+                <div class="glass-card p-6">
+                    <div class="w-12 h-12 bg-red-500/20 text-red-500 rounded-lg flex items-center justify-center mb-4">
+                        <i data-lucide="lock"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">Trust Issues</h3>
+                    <p class="text-gray-400">No transparency in decision-making or action verification processes.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Architecture / Solution Section -->
+    <section id="solution" class="py-24 px-6 relative">
+        <div class="max-w-7xl mx-auto">
+            <div class="text-center mb-16 fade-in-up">
+                <span class="text-accent uppercase font-bold tracking-wider text-sm mb-2 block">The Solution</span>
+                <h2 class="text-4xl md:text-5xl font-bold mb-4">Introducing <span class="text-gradient">Neura Agent</span></h2>
+                <p class="text-gray-400 text-lg max-w-2xl mx-auto">First autonomous AI with verifiable execution and modular design for maximum reliability.</p>
+            </div>
+
+            <!-- Pipeline Visual from Presentation -->
+            <div class="glass p-8 mb-16 fade-in-up overflow-x-auto">
+                <h3 class="text-2xl font-bold mb-8 text-center">System Architecture</h3>
+                <div class="flex items-center min-w-max gap-4 px-4 pb-4">
+                    <div class="glass-card p-4 text-center min-w-[120px]">
+                        <i data-lucide="message-square" class="mx-auto mb-2 text-primary"></i>
+                        <span class="font-bold">Input</span>
+                    </div>
+                    <i data-lucide="arrow-right" class="text-gray-500"></i>
+                    <div class="glass-card p-4 text-center min-w-[120px] border-primary/50">
+                        <i data-lucide="cpu" class="mx-auto mb-2 text-primary"></i>
+                        <span class="font-bold">LLM</span>
+                    </div>
+                    <i data-lucide="arrow-right" class="text-gray-500"></i>
+                    <div class="glass-card p-4 text-center min-w-[120px]">
+                        <i data-lucide="database" class="mx-auto mb-2 text-primary"></i>
+                        <span class="font-bold">Memory</span>
+                    </div>
+                    <i data-lucide="arrow-right" class="text-gray-500"></i>
+                    <div class="glass-card p-4 text-center min-w-[120px]">
+                        <i data-lucide="git-branch" class="mx-auto mb-2 text-primary"></i>
+                        <span class="font-bold">Decision</span>
+                    </div>
+                    <i data-lucide="arrow-right" class="text-gray-500"></i>
+                    <div class="glass-card p-4 text-center min-w-[120px]">
+                        <i data-lucide="list-todo" class="mx-auto mb-2 text-primary"></i>
+                        <span class="font-bold">Planner</span>
+                    </div>
+                    <i data-lucide="arrow-right" class="text-gray-500"></i>
+                    <div class="glass-card p-4 text-center min-w-[120px] border-accent/50">
+                        <i data-lucide="plug" class="mx-auto mb-2 text-accent"></i>
+                        <span class="font-bold">MCP</span>
+                    </div>
+                    <i data-lucide="arrow-right" class="text-gray-500"></i>
+                    <div class="glass-card p-4 text-center min-w-[120px]">
+                        <i data-lucide="shield-check" class="mx-auto mb-2 text-accent"></i>
+                        <span class="font-bold">Logger</span>
+                    </div>
+                    <i data-lucide="arrow-right" class="text-gray-500"></i>
+                    <div class="glass-card p-4 text-center min-w-[120px] bg-primary/10 border-primary">
+                        <i data-lucide="check-circle" class="mx-auto mb-2 text-accent"></i>
+                        <span class="font-bold text-accent">Output</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Project Documentation (from PPT) Section -->
+    <section id="docs" class="py-24 px-6 bg-[#030303]">
+        <div class="max-w-7xl mx-auto fade-in-up">
+            <div class="flex items-center gap-4 mb-12">
+                <i data-lucide="book-open" class="w-10 h-10 text-primary"></i>
+                <h2 class="text-4xl font-bold">Project <span class="text-gradient">Documentation</span></h2>
+            </div>
+            
+            <div class="grid md:grid-cols-2 gap-8">
+                <!-- Stack -->
+                <div class="glass p-8">
+                    <h3 class="text-2xl font-bold mb-6 flex items-center gap-3"><i data-lucide="layers" class="text-accent"></i> Technology Stack</h3>
+                    <div class="space-y-6">
+                        <div class="glass-card p-4">
+                            <h4 class="font-bold text-primary mb-2 text-lg">LLMs</h4>
+                            <p class="text-gray-300 text-sm"><strong class="text-white">Qwen 2.5: 3B</strong> for fast, local reasoning.<br/><strong class="text-white">Gemini 2.5 Flash</strong> for complex query resolution.</p>
+                        </div>
+                        <div class="glass-card p-4">
+                            <h4 class="font-bold text-primary mb-2 text-lg">Protocol</h4>
+                            <p class="text-gray-300 text-sm"><strong class="text-white">Model Context Protocol (MCP)</strong> — The open standard "USB-C for AI" connecting to tools, applications, and verifiable data securely.</p>
+                        </div>
+                        <div class="glass-card p-4">
+                            <h4 class="font-bold text-primary mb-2 text-lg">Framework</h4>
+                            <p class="text-gray-300 text-sm"><strong class="text-white">Python</strong> for core logic, integrating with a <strong>FastAPI</strong> roadmap for robust REST API microservices layer.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Features Details -->
+                <div class="glass p-8 space-y-8">
+                    <h3 class="text-2xl font-bold mb-6 flex items-center gap-3"><i data-lucide="star" class="text-accent"></i> What Sets Neura Apart</h3>
+                    <ul class="space-y-6">
+                        <li class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                                <i data-lucide="shield-check" class="text-primary w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-lg">Verifiable Execution</h4>
+                                <p class="text-gray-400 text-sm mt-1">Cryptographic proof generated for every action ensuring 100% transparency and accountability.</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                                <i data-lucide="lock" class="text-primary w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-lg">Built-in Safety Focus</h4>
+                                <p class="text-gray-400 text-sm mt-1">An intelligent decision engine acts as a firewall against malicious or redundant behavior, utilizing dual-LLM confirmation strategies.</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                                <i data-lucide="cpu" class="text-primary w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-lg">MCP-Centric Design</h4>
+                                <p class="text-gray-400 text-sm mt-1">Modularly designed around the Model Context Protocol to plug and play with infinite developer tools rather than hard-coding integrations.</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Core Features Section -->
+    <section id="features" class="py-24 px-6 relative">
+        <div class="max-w-7xl mx-auto">
+            <div class="text-center mb-16 fade-in-up">
+                <h2 class="text-4xl md:text-5xl font-bold mb-4">Core <span class="text-gradient">Features</span></h2>
+                <p class="text-gray-400 text-lg">Powered by advanced AI architecture.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 fade-in-up">
+                <div class="glass-card p-8">
+                    <div class="w-14 h-14 bg-gradient-to-br from-primary/30 to-accent/30 rounded-xl flex items-center justify-center mb-6 border border-primary/50">
+                        <i data-lucide="database" class="feature-icon"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">Context Memory</h3>
+                    <p class="text-gray-400 text-sm leading-relaxed">Remembers all previous interactions and maintains deep conversation history across sessions for full continuous context.</p>
+                </div>
+                <div class="glass-card p-8">
+                    <div class="w-14 h-14 bg-gradient-to-br from-primary/30 to-accent/30 rounded-xl flex items-center justify-center mb-6 border border-primary/50">
+                        <i data-lucide="message-square" class="feature-icon"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">Clarification Engine</h3>
+                    <p class="text-gray-400 text-sm leading-relaxed">Asks intelligent, highly contextual questions when user intent is ambiguous before executing any risky actions.</p>
+                </div>
+                <div class="glass-card p-8">
+                    <div class="w-14 h-14 bg-gradient-to-br from-primary/30 to-accent/30 rounded-xl flex items-center justify-center mb-6 border border-primary/50">
+                        <i data-lucide="git-branch" class="feature-icon"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">Multi-Step Planning</h3>
+                    <p class="text-gray-400 text-sm leading-relaxed">Breaks down robust, complex tasks into sequential procedural steps while managing dependencies perfectly.</p>
+                </div>
+                <!-- 3 more to match original content -->
+                <div class="glass-card p-8">
+                    <div class="w-14 h-14 bg-gradient-to-br from-primary/30 to-accent/30 rounded-xl flex items-center justify-center mb-6 border border-primary/50">
+                        <i data-lucide="plug" class="feature-icon"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">MCP Integration</h3>
+                    <p class="text-gray-400 text-sm leading-relaxed">Native, out-of-the-box support for the Model Context Protocol to seamlessly interface with external apps and data stores.</p>
+                </div>
+                <div class="glass-card p-8">
+                    <div class="w-14 h-14 bg-gradient-to-br from-primary/30 to-accent/30 rounded-xl flex items-center justify-center mb-6 border border-primary/50">
+                        <i data-lucide="shield" class="feature-icon"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">Proof Generation</h3>
+                    <p class="text-gray-400 text-sm leading-relaxed">Every real-world action produces concrete cryptographic proof, stamped with timestamps and unique verification tracing IDs.</p>
+                </div>
+                <div class="glass-card p-8">
+                    <div class="w-14 h-14 bg-gradient-to-br from-primary/30 to-accent/30 rounded-xl flex items-center justify-center mb-6 border border-primary/50">
+                        <i data-lucide="gauge" class="feature-icon"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">Confidence Scoring</h3>
+                    <p class="text-gray-400 text-sm leading-relaxed">A specialized layer of safety logic evaluates execution risk and certainty before automating any sensitive digital operations.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Terminal Demo Section -->
+    <section id="demo" class="py-24 px-6 bg-[#030303] relative border-y border-white/5">
+        <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.03]"></div>
+        <div class="max-w-4xl mx-auto relative z-10 fade-in-up">
+            <div class="text-center mb-12">
+                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-accent/30 bg-accent/10 text-accent mb-6">
+                    <i data-lucide="terminal" class="w-4 h-4"></i>
+                    <span class="text-sm font-bold tracking-widest uppercase">Live Demo</span>
+                </div>
+                <h2 class="text-4xl md:text-5xl font-bold">See It In <span class="text-gradient">Action</span></h2>
+            </div>
+            
+            <div class="glass rounded-xl overflow-hidden shadow-2xl shadow-primary/20">
+                <div class="terminal-header">
+                    <div class="terminal-dots dot-red"></div>
+                    <div class="terminal-dots dot-yellow"></div>
+                    <div class="terminal-dots dot-green"></div>
+                    <div class="mx-auto text-xs text-gray-400 font-mono">neura-agent-terminal</div>
+                </div>
+                <div class="p-6 font-mono text-sm md:text-base leading-relaxed bg-[#0a0a0a]">
+                    <div class="text-gray-300 mb-4">$> <span id="typewriter-command" class="text-white"></span><span class="animate-pulse">_</span></div>
+                    <div id="terminal-output" class="hidden text-gray-400">
+                        <p class="text-primary italic mb-2">// Intent Parsed. Action Planning Phase...</p>
+                        <p class="text-accent italic mb-4">// Tool Integration: MCP Gmail Plugin invoked.</p>
+                        <pre class="bg-black/50 p-4 rounded-lg border border-white/10 text-xs md:text-sm overflow-x-auto"><code class="language-json"><span class="text-pink-400">{</span>
+  <span class="text-blue-300">"intent"</span>: <span class="text-green-300">"SEND_EMAIL"</span>,
+  <span class="text-blue-300">"task"</span>: <span class="text-green-300">"Schedule meeting with John @ 3PM tomorrow"</span>,
+  <span class="text-blue-300">"status"</span>: <span class="text-green-300">"EXECUTED"</span>,
+  <span class="text-blue-300">"proof"</span>: <span class="text-green-300">"msg_id_8829_verified"</span>,
+  <span class="text-blue-300">"timestamp"</span>: <span class="text-green-300">"2026-03-29T15:30:42Z"</span>,
+  <span class="text-blue-300">"confidence"</span>: <span class="text-yellow-300">0.94</span>
+<span class="text-pink-400">}</span></code></pre>
+                        <div class="mt-4 flex items-center gap-2 text-accent bg-accent/10 px-3 py-2 rounded-md inline-flex border border-accent/20">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i> Verified successfully
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Team Section -->
+    <section id="team" class="py-24 px-6 relative">
+        <div class="max-w-7xl mx-auto text-center fade-in-up">
+            <h2 class="text-4xl md:text-5xl font-bold mb-16">Meet The <span class="text-gradient">Team</span></h2>
+            
+            <div class="flex flex-wrap justify-center gap-8">
+                <div class="glass-card w-full max-w-sm p-8 text-center">
+                    <div class="w-24 h-24 mx-auto rounded-full bg-gradient-to-r from-primary to-accent p-1 mb-6">
+                        <div class="w-full h-full bg-dark rounded-full flex items-center justify-center text-white">
+                            <i data-lucide="user" class="w-8 h-8"></i>
+                        </div>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-1">Siddhaarth K</h3>
+                    <p class="text-primary font-medium mb-6">Web Lead / UX</p>
+                    <a href="https://www.linkedin.com/in/siddhaarth-k/" target="_blank" class="btn-outline w-full justify-center flex items-center gap-2"><i data-lucide="linkedin" class="w-4 h-4"></i> Connect</a>
+                </div>
+                
+                <div class="glass-card w-full max-w-sm p-8 text-center">
+                    <div class="w-24 h-24 mx-auto rounded-full bg-gradient-to-r from-primary to-accent p-1 mb-6">
+                        <div class="w-full h-full bg-dark rounded-full flex items-center justify-center text-white">
+                            <i data-lucide="user" class="w-8 h-8"></i>
+                        </div>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-1">S.B Rohit Bapu</h3>
+                    <p class="text-primary font-medium mb-6">Lead Developer</p>
+                    <a href="https://www.linkedin.com/in/rohit-bapu-s-b-572a46303/" target="_blank" class="btn-outline w-full justify-center flex items-center gap-2"><i data-lucide="linkedin" class="w-4 h-4"></i> Connect</a>
+                </div>
+                
+                <div class="glass-card w-full max-w-sm p-8 text-center">
+                    <div class="w-24 h-24 mx-auto rounded-full bg-gradient-to-r from-primary to-accent p-1 mb-6">
+                        <div class="w-full h-full bg-dark rounded-full flex items-center justify-center text-white">
+                            <i data-lucide="user" class="w-8 h-8"></i>
+                        </div>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-1">Muhamed Ibrahim</h3>
+                    <p class="text-primary font-medium mb-6">AI Specialist</p>
+                    <a href="https://www.linkedin.com/in/muhamed-ibrahim-14361a354/" target="_blank" class="btn-outline w-full justify-center flex items-center gap-2"><i data-lucide="linkedin" class="w-4 h-4"></i> Connect</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact & Footer -->
+    <footer id="contact" class="bg-dark border-t border-white/10 pt-24 pb-8 relative overflow-hidden">
+        <div class="absolute bottom-0 left-0 w-full h-1/2 bg-gradient-to-t from-primary/10 to-transparent pointer-events-none"></div>
+        <div class="max-w-7xl mx-auto px-6 grid md:grid-cols-2 gap-16 mb-16 relative z-10 fade-in-up">
+            <div>
+                <h2 class="text-4xl font-bold mb-6">Get In <span class="text-gradient">Touch</span></h2>
+                <p class="text-gray-400 mb-8 max-w-md">Interested in the future of verifiable autonomous AI? Connect with our team to discuss partnerships, demos, or technical implementations.</p>
+                <div class="flex items-center gap-4 text-gray-300 hover:text-white transition-colors">
+                    <i data-lucide="mail" class="text-primary"></i>
+                    <a href="mailto:localone96@gmail.com" class="text-lg">localone96@gmail.com</a>
+                </div>
+            </div>
+            <div class="glass-card p-8">
+                <form onsubmit="event.preventDefault(); document.getElementById('success-toast').classList.remove('translate-y-full','opacity-0'); setTimeout(()=>document.getElementById('success-toast').classList.add('translate-y-full','opacity-0'), 5000); this.reset();" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400 mb-2">Name</label>
+                        <input type="text" required class="w-full bg-black/50 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-primary transition-colors" placeholder="Your name">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400 mb-2">Email</label>
+                        <input type="email" required class="w-full bg-black/50 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-primary transition-colors" placeholder="your@email.com">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400 mb-2">Message</label>
+                        <textarea required rows="4" class="w-full bg-black/50 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:border-primary transition-colors" placeholder="How can we help?"></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary w-full justify-center">
+                        <i data-lucide="send" class="w-4 h-4"></i> Send Message
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="max-w-7xl mx-auto px-6 border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center text-gray-500 text-sm">
+            <p>&copy; 2026 Neura Agent. Built by Siddhaarth K, Rohit Bapu S B, Muhamed Ibrahim.</p>
+            <div class="flex gap-4 mt-4 md:mt-0">
+                <a href="#" class="hover:text-white transition-colors">Privacy Policy</a>
+                <a href="#" class="hover:text-white transition-colors">Terms of Service</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast -->
+    <div id="success-toast" class="fixed bottom-6 right-6 glass p-4 rounded-lg flex items-center gap-3 transform translate-y-full opacity-0 transition-all duration-500 z-50 bg-[#050505]">
+        <i data-lucide="check-circle" class="text-accent"></i>
+        <span>Success! We'll be in touch soon.</span>
+    </div>
+
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Custom Cursor Logic
+        if (window.innerWidth >= 768) {
+            const dot = document.querySelector('.cursor-dot');
+            const ring = document.querySelector('.cursor-ring');
+            
+            let mouseX = window.innerWidth / 2;
+            let mouseY = window.innerHeight / 2;
+            let ringX = mouseX;
+            let ringY = mouseY;
+
+            document.addEventListener('mousemove', (e) => {
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+                dot.style.left = mouseX + 'px';
+                dot.style.top = mouseY + 'px';
+            });
+
+            function renderCursor() {
+                // Smooth interpolation (lerp) for the ring lag
+                ringX += (mouseX - ringX) * 0.15;
+                ringY += (mouseY - ringY) * 0.15;
+                ring.style.left = ringX + 'px';
+                ring.style.top = ringY + 'px';
+                requestAnimationFrame(renderCursor);
+            }
+            renderCursor();
+
+            document.addEventListener('mousedown', () => {
+                ring.style.transform = 'translate(-50%, -50%) scale(0.7)';
+            });
+            document.addEventListener('mouseup', () => {
+                ring.style.transform = 'translate(-50%, -50%) scale(1)';
+            });
+
+            const interactables = document.querySelectorAll('a, button, input, textarea');
+            interactables.forEach(el => {
+                el.addEventListener('mouseenter', () => {
+                    ring.style.width = '48px';
+                    ring.style.height = '48px';
+                    ring.style.borderColor = 'rgba(0, 255, 170, 0.5)';
+                    ring.style.backgroundColor = 'rgba(0, 255, 170, 0.1)';
+                    dot.style.backgroundColor = '#00FFAA';
+                });
+                el.addEventListener('mouseleave', () => {
+                    ring.style.width = '32px';
+                    ring.style.height = '32px';
+                    ring.style.borderColor = '#1E90FF';
+                    ring.style.backgroundColor = 'transparent';
+                    dot.style.backgroundColor = '#1E90FF';
+                });
+            });
+        }
+
+        // Spotlight effect on glass cards
+        const cards = document.querySelectorAll('.glass-card');
+        cards.forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                card.style.setProperty('--x', `${x}px`);
+                card.style.setProperty('--y', `${y}px`);
+            });
+        });
+
+        // Background Neural Canvas Logic
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 0.5;
+                this.vy = (Math.random() - 0.5) * 0.5;
+                this.radius = Math.random() * 2 + 1;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                if (this.x < 0 || this.x > width) this.vx *= -1;
+                if (this.y < 0 || this.y > height) this.vy *= -1;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(30, 144, 255, 0.6)';
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            for(let i=0; i<50; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animateCanvas() {
+            ctx.clearRect(0, 0, width, height);
+            
+            for(let i=0; i<particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+                
+                for(let j=i+1; j<particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const distance = Math.sqrt(dx*dx + dy*dy);
+                    
+                    if(distance < 150) {
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.strokeStyle = `rgba(30, 144, 255, ${0.2 * (1 - distance/150)})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.stroke();
+                    }
+                }
+            }
+            
+            requestAnimationFrame(animateCanvas);
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+        initParticles();
+        animateCanvas();
+
+        // Scroll Reveal Animations
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: "0px 0px -50px 0px"
+        };
+        
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if(entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    
+                    // Trigger terminal demo typing when it comes into view
+                    if(entry.target.querySelector('#terminal-output') && !window.demoRan) {
+                        window.demoRan = true;
+                        typeCommand();
+                    }
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.fade-in-up').forEach(el => observer.observe(el));
+
+        // Terminal Typing Animation
+        function typeCommand() {
+            const text = 'User: "Schedule a meeting with John tomorrow at 3 PM"';
+            const element = document.getElementById('typewriter-command');
+            const output = document.getElementById('terminal-output');
+            let i = 0;
+            
+            function typeWriter() {
+                if (i < text.length) {
+                    element.innerHTML += text.charAt(i);
+                    i++;
+                    setTimeout(typeWriter, 50);
+                } else {
+                    setTimeout(() => {
+                        output.classList.remove('hidden');
+                        output.classList.add('fade-in-up', 'visible');
+                    }, 500);
+                }
+            }
+            typeWriter();
+        }
+    </script>
+</body>
+</html>
